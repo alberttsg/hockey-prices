@@ -1,5 +1,5 @@
 // Jugadores de data/players.json que se llaman igual que uno de MLB, NBA o NFL (Cam Ward, Ace Bailey...). Sus ventas
-// solo se aceptan si algo dice que son de hockey (isHockeySale en build.mjs). Genera data/shared-names.json.
+// solo se aceptan si algo dice que son de hockey (sportCheck.js). Genera data/shared-names.json.
 // Uso: node shared-names.mjs, después de regenerar data/players.json
 
 import { readFile, writeFile } from 'node:fs/promises'
