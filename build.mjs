@@ -32,6 +32,7 @@
 import { readFile, writeFile, readdir, mkdir, rm, appendFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { createParser, variantKey, normalizeText } from './cardParser.js'
+import { createHockeyCheck } from './hockeySale.js'
 
 const API_URL = 'https://www.thecardapi.com/api/v1/market/sales'
 const API_KEY = process.env.THECARDAPI_KEY
@@ -355,10 +356,10 @@ const apiNumber = (value) => {
 const REJECT_SAMPLES = 15
 
 // Cartas reconocidas en las ventas (en formato rawSale) y por qué se descartan las demás (para el log)
-const readSales = (sales, { parse, findSet }, excluded) => {
+const readSales = (sales, { parse, findSet, isHockeySale }, excluded) => {
   const cards = []
   const sports = {}
-  const rejected = { otherSport: 0, noPrice: 0, noPriceReasons: {}, excluded: {}, noPlayer: [], noSetOrNumber: [] }
+  const rejected = { otherSport: 0, sharedName: 0, noPrice: 0, noPriceReasons: {}, excluded: {}, noPlayer: [], noSetOrNumber: [] }
   let excludedCount = 0
   for (const sale of sales) {
     const sport = sale.sport || '(vacío)'
@@ -386,6 +387,7 @@ const readSales = (sales, { parse, findSet }, excluded) => {
     if(!card.number && sale.number) card.number = apiNumber(sale.number)
     if(!card.set && sale.set) card.set = findSet(sale.set)
     if(!card.year && Number(sale.year) >= 1880) card.year = Number(sale.year)
+    if(!isHockeySale(sale, card)){ rejected.sharedName++; continue }
     if(!card.set && !card.number){ rejected.noSetOrNumber.push(sale.title); continue }
     cards.push({ ...card, price: cents(sale.price), image: sale.image })
   }
@@ -394,11 +396,11 @@ const readSales = (sales, { parse, findSet }, excluded) => {
 }
 
 // Resumen de los descartes de un día, con ejemplos (anotación ::notice:: del log, se ve en la ejecución)
-const rejectedNotice = (date, { otherSport, noPrice, noPriceReasons, excluded, excludedCount, noPlayer, noSetOrNumber }) => {
+const rejectedNotice = (date, { otherSport, sharedName, noPrice, noPriceReasons, excluded, excludedCount, noPlayer, noSetOrNumber }) => {
   const priceReasons = Object.entries(noPriceReasons || {}).sort((a, b) => b[1] - a[1]).map(([r, n]) => `${r} ${n}`).join(', ')
   const sample = (titles) => titles.slice(0, REJECT_SAMPLES).map(t => String(t).slice(0, 90).replace(/%/g, '%25').replace(/[\r\n]+/g, ' ')).join(' ¦ ')
   const words = Object.entries(excluded).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([w, n]) => `${w} ${n}`).join(', ')
-  return `::notice::${date} descartadas: otro deporte ${otherSport}, sin precio ${noPrice} (${priceReasons}), palabra excluida ${excludedCount} (${words})` +
+  return `::notice::${date} descartadas: otro deporte ${otherSport}, nombre compartido ${sharedName}, sin precio ${noPrice} (${priceReasons}), palabra excluida ${excludedCount} (${words})` +
     ` %0A· sin jugador ${noPlayer.length}: ${sample(noPlayer)}` +
     ` %0A· sin set ni número ${noSetOrNumber.length}: ${sample(noSetOrNumber)}`
 }
@@ -420,10 +422,11 @@ const main = async () => {
   const rules = await readJson('data/rules.json')
 
   if(out === '--estimate') return estimate(process.argv[3] || toDate(todayNumber() - 1), buildQueries(players, rules))
-  const parser = createParser({ players, rules })
+  const sharedNames = await readJson('data/shared-names.json')
+  const parser = { ...createParser({ players, rules }), isHockeySale: createHockeyCheck({ sharedNames, teams: rules.teams }) }
   const excluded = rules.excluded.map(word => normalizeText(word))
   // Versión del parser y sus listas: si cambia, se vuelven a leer los días guardados en raw/
-  const parserVersion = createHash('sha1').update(await readFile('cardParser.js')).update(JSON.stringify(rules)).update(JSON.stringify(players)).digest('hex').slice(0, 12)
+  const parserVersion = createHash('sha1').update(await readFile('cardParser.js')).update(await readFile('hockeySale.js')).update(JSON.stringify(sharedNames)).update(JSON.stringify(rules)).update(JSON.stringify(players)).digest('hex').slice(0, 12)
   // Días leídos en esta ejecución (no hace falta volver a leerlos)
   const readNow = new Set()
   // Cambio de moneda del día (se pide solo si hay ventas nuevas)
@@ -531,7 +534,7 @@ const main = async () => {
     console.log(rejectedNotice(date, rejected))
   }
 
-  // Si ha cambiado el parser (cardParser.js, rules.json o players.json), los días guardados en raw/ se vuelven a
+  // Si ha cambiado el parser (cardParser.js, hockeySale.js o las listas de data/), los días guardados en raw/ se vuelven a
   // leer: las mejoras llegan también a los días ya procesados sin gastar filas
   let reread = 0
   if(index.parser !== parserVersion){

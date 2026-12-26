@@ -19,6 +19,8 @@ sueltas.
   draft.
 - `data/rules.json`: sets, parallels, equipos, alias de jugadores y palabras que descartan una venta. La app lo
   descarga del feed, así que los cambios llegan sin publicar una versión nueva.
+- `hockeySale.js` y `data/shared-names.json`: jugadores que se llaman igual que uno de MLB, NBA o NFL. Sus ventas solo
+  entran si algo dice que son de hockey. La lista se regenera con `node shared-names.mjs` después de `players.mjs`.
 - `ebay-worker/worker.js`: el Worker de Cloudflare que buscan las apps cuando una carta no está en el feed. Es el
   de `baseball-prices` con el parámetro `sport=hockey` (sin el parámetro funciona igual que antes, así que sirve
   para las dos apps). Ver "Worker de Cloudflare" abajo.
