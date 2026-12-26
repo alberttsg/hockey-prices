@@ -30,6 +30,10 @@ sueltas.
 2. Variable del repositorio `LOOKBACK_DAYS`: días hacia atrás del plan de TheCardAPI (gratis: 3, Starter: 14).
 3. Settings > Pages: rama `gh-pages`, carpeta `/` (después de la primera ejecución).
 
+Si la API aún no tiene ventas de un día, no se marca como hecho y se vuelve a pedir mientras esté dentro de
+`LOOKBACK_DAYS`. Si llega a medias (menos de un 25 % de lo normal) se publica como `partial` y se repite. Si no hay
+ventas de ningún día que aún se pueda pedir, la ejecución termina en error para que GitHub avise por correo.
+
 ## Worker de Cloudflare
 
 El Worker es el mismo para baseball y hockey: `baseball-ebay` (`https://baseball-ebay.albertsg-86.workers.dev`).
