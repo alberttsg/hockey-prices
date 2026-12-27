@@ -31,12 +31,13 @@ sueltas.
 
 1. Secreto del repositorio `THECARDAPI_KEY` (Settings > Secrets and variables > Actions). Es una clave distinta de
    la de `baseball-prices`, así que las 5.000 filas diarias del plan son solo para hockey.
-2. Variable del repositorio `LOOKBACK_DAYS`: días hacia atrás del plan de TheCardAPI (gratis: 3, Starter: 14).
+2. Variable del repositorio `LOOKBACK_DAYS`: días hacia atrás del plan de TheCardAPI (30: se usan 29 para no tocar el límite).
 3. Settings > Pages: rama `gh-pages`, carpeta `/` (después de la primera ejecución).
 
-Si la API aún no tiene ventas de un día, no se marca como hecho y se vuelve a pedir mientras esté dentro de
-`LOOKBACK_DAYS`. Si llega a medias (menos de un 25 % de lo normal) se publica como `partial` y se repite. Si no hay
-ventas de ningún día que aún se pueda pedir, la ejecución termina en error para que GitHub avise por correo.
+La API sigue añadiendo ventas de un día durante semanas. Cada ejecución vuelve a pedir los últimos `LOOKBACK_DAYS` días,
+pero solo lo nuevo (`indexed_after`), y lo junta con lo guardado en `raw/`. Los días sin ventas se piden primero. No se
+cuentan las subastas de eBay con el precio sin confirmar (0 o 1 pujas: puede ser el de salida). Si no hay ventas de los
+últimos 4 días, la ejecución termina en error para que GitHub avise por correo.
 
 ## Worker de Cloudflare
 
